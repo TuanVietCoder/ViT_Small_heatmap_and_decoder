@@ -57,7 +57,7 @@ Decoder A chưa giảm được số điểm sai trên 5 mm.
 | Kiểm định và phân tích | `phan_tich/analysis_cell.py` | 73 | Gộp 3 seed, phân tích theo điểm mốc, máy chụp, góc SNA/SNB/ANB |
 | Kiểm định và phân tích | `phan_tich/stats2.py` | 82 | Holm theo seed, bootstrap phân cấp (seed × ảnh) cho MRE và SDR@2, kiểm định ablation |
 | Kiểm định và phân tích | `phan_tich/thang_do.py` | 43 | Kiểm tra thang đo theo S–N, sai số chuẩn hoá theo máy chụp |
-| Kiểm định và phân tích | `phan_tich/so_lieu_bo_sung.py` | 51 | So với CephViT trên 150 ảnh, 19 điểm, điểm sai lớn, bước dịch, tách phần chênh của khử nhiễu |
+| Kiểm định và phân tích | `phan_tich/so_lieu_bo_sung.py` | 51 | Hai lượt chạy E3, so với CephViT trên 150 ảnh, 19 điểm, điểm sai lớn, bước dịch, tách phần chênh của khử nhiễu |
 | Kiểm định và phân tích | `phan_tich/figs.py` | 124 | Vẽ Hình 2.1 và Hình 4.1–4.8 của báo cáo |
 
 ## Cách chạy
@@ -81,7 +81,7 @@ export PYTHONPATH=src
 python src/download_aariz.py && python src/prepare_aariz.py
 mkdir -p results && cp ket_qua_log/du_doan/*.csv results/
 python phan_tich/stats2.py            # Bảng 4.5, 4.11
-python phan_tich/so_lieu_bo_sung.py   # mục 4.5, 4.7, 4.12, 4.13, 5.2, 5.3
+python phan_tich/so_lieu_bo_sung.py   # mục 1.3.5, 4.5, 4.7, 4.12, 4.13, 5.2, 5.3
 python phan_tich/thang_do.py          # Bảng 4.8
 python phan_tich/analysis_cell.py && python phan_tich/figs.py
 ```
