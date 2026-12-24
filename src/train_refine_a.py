@@ -6,7 +6,7 @@ Chỉ khác: decoder có thêm nhánh tinh chỉnh lặp + loss Laplace theo mm 
   python src/train_refine_a.py --selftest
   python src/train_refine_a.py --epochs 100 --seed 2 --name refA_s3 --resume
   python src/train_refine_a.py --predict --name refA_s3 --split test
-Ablation: --no-dn (bỏ khử nhiễu), --no-mm (bán kính theo ô cố định), --stages 1, --l1 (L1 mm thay Laplace).
+Ablation: --no-dn (bỏ khử nhiễu), --no-mm [--nomm-cell-mm 1.05] (bán kính theo ô cố định), --stages 1, --l1.
 """
 from __future__ import annotations
 
@@ -39,7 +39,8 @@ def run_eval(model, loader, device, use_amp, imgsz):
 
 
 def build(a, pretrained=True):
-    return VitRefineA(a.model, a.imgsz, pretrained=pretrained, stages=a.stages, use_mm=not a.no_mm)
+    return VitRefineA(a.model, a.imgsz, pretrained=pretrained, stages=a.stages, use_mm=not a.no_mm,
+                      fixed_cell_mm=a.nomm_cell_mm)
 
 
 def train(a):
@@ -120,7 +121,8 @@ def predict(a):
     use_amp = str(device).startswith("cuda")
     ck = torch.load(RUNS_DIR / a.name / "weights" / "best_mre.pt", map_location="cpu", weights_only=False)
     m, c = ck["meta"], ck["meta"]["cfg"]
-    model = VitRefineA(m["model_name"], m["imgsz"], pretrained=False, stages=c["stages"], use_mm=c["use_mm"])
+    model = VitRefineA(m["model_name"], m["imgsz"], pretrained=False, stages=c["stages"], use_mm=c["use_mm"],
+                       fixed_cell_mm=c.get("fixed_cell_mm", 0.45))  # checkpoint cũ không lưu giá trị này: 0,45
     model.load_state_dict(ck["state_dict"]); model.to(device).eval()
     ds = MSDataset(a.split, m["imgsz"], m["sigma"], augment=False)
     dl = torch.utils.data.DataLoader(ds, batch_size=a.batch, shuffle=False, num_workers=a.workers)
@@ -147,6 +149,8 @@ def main():
     ap.add_argument("--ref-warm", type=int, default=5, help="số epoch tăng dần trọng số tinh chỉnh")
     ap.add_argument("--stages", type=int, default=3)
     ap.add_argument("--no-dn", action="store_true"); ap.add_argument("--no-mm", action="store_true")
+    ap.add_argument("--nomm-cell-mm", type=float, default=1.05,
+                    help="--no-mm: kích thước ô chung (mm/ô); 1,05 là bản đúng, 0,45 là bản đặt nhầm cũ")
     ap.add_argument("--l1", action="store_true")
     ap.add_argument("--workers", type=int, default=2); ap.add_argument("--device", default="auto")
     ap.add_argument("--name", default="refA"); ap.add_argument("--resume", action="store_true")
