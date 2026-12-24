@@ -27,13 +27,16 @@ done
 
 # 2. De xuat cua nhom: decoder A, 3 seed
 python src/train_refine_a.py --selftest
+# So worker lay theo log: seed 2, 3 va ban bo khu nhieu dung 6. Log seed 1 khong ghi so worker nen de mac dinh (2).
+# So worker anh huong chuoi ngau nhien cua tang cuong du lieu, nen can giu dung khi tai lap.
 for S in 1 2 3; do
-  python src/train_refine_a.py --epochs 100 --seed $S --name refA_s$S --resume
+  if [ "$S" = 1 ]; then W=2; else W=6; fi
+  python src/train_refine_a.py --epochs 100 --seed $S --workers $W --name refA_s$S --resume
   for SP in valid test; do python src/train_refine_a.py --predict --name refA_s$S --split $SP; done
 done
 
 # 3. Ablation (seed 1)
-python src/train_refine_a.py --epochs 100 --seed 1 --no-dn --name refA_nodn_s1 --resume
+python src/train_refine_a.py --epochs 100 --seed 1 --no-dn --workers 6 --name refA_nodn_s1 --resume
 # Ban kinh khong theo mm: dung mot kich thuoc o chung 1,05 mm/o cho moi anh (ban dung).
 # Ban cu refA_nomm_s1 dung 0,45 (dat nham); muon tai lap ban cu: --nomm-cell-mm 0.45 --name refA_nomm_s1
 python src/train_refine_a.py --epochs 100 --seed 1 --no-mm --nomm-cell-mm 1.05 --name refA_nomm105_s1 --resume
