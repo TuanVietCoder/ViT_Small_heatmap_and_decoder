@@ -34,9 +34,10 @@ done
 
 # 3. Ablation (seed 1)
 python src/train_refine_a.py --epochs 100 --seed 1 --no-dn --name refA_nodn_s1 --resume
-python src/train_refine_a.py --epochs 100 --seed 1 --no-mm --name refA_nomm_s1 --resume   # ban co he so 1/0,45 (sai)
-# refA_nomm105_s1 (chay lai 23/12 voi he so ~1/1,05 o/mm): ban refine_a.py da sua KHONG co tren Drive
-for N in refA_nodn_s1 refA_nomm_s1; do
+# Ban kinh khong theo mm: dung mot kich thuoc o chung 1,05 mm/o cho moi anh (ban dung).
+# Ban cu refA_nomm_s1 dung 0,45 (dat nham); muon tai lap ban cu: --nomm-cell-mm 0.45 --name refA_nomm_s1
+python src/train_refine_a.py --epochs 100 --seed 1 --no-mm --nomm-cell-mm 1.05 --name refA_nomm105_s1 --resume
+for N in refA_nodn_s1 refA_nomm105_s1; do
   for SP in valid test; do python src/train_refine_a.py --predict --name $N --split $SP; done
 done
 
