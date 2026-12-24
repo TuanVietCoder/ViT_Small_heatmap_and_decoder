@@ -12,10 +12,15 @@ export PYTHONPATH=src
 python src/download_aariz.py
 python src/prepare_aariz.py --check 12
 
-# 1a. E3 (giai doan de cuong): ViT-Small + decoder heatmap, 60 epoch, 1 seed
+# 1a. E3 (giai doan de cuong): ViT-Small + decoder heatmap, lich 60 epoch.
+# Luot cua de cuong (vit_dev) khong co dinh seed va dung sau 46 epoch; vit_dev_s1 la luot chay lai cung cau hinh, du 60 epoch.
 python src/train_vit_heatmap.py --imgsz 768 --epochs 60 --batch 8 --workers 2 --aug device --name vit_dev --resume
 for SP in valid test; do
   python src/predict_vit.py --weights runs/pose/vit_dev/weights/best_mre.pt --split $SP --config vit
+done
+python src/train_vit_heatmap.py --imgsz 768 --epochs 60 --batch 8 --aug device --seed 1 --name vit_dev_s1 --resume
+for SP in valid test; do
+  python src/predict_vit.py --weights runs/pose/vit_dev_s1/weights/best_mre.pt --split $SP --config vit_dev_s1
 done
 
 # 1b. Baseline E3+ = E3 + tang cuong hinh hoc, 100 epoch, 3 seed

@@ -21,7 +21,8 @@ Aariz (tải từ Figshare bằng `src/download_aariz.py`) (1.000 ảnh, 7 máy 
 | Mô hình | MRE (mm) | SDR@2 (%) | SDR@2,5 | SDR@3 | SDR@4 | Điểm sai > 5 mm |
 |---|---|---|---|---|---|---|
 | CephViT, chạy lại từ checkpoint công khai | 1,283 | 82,02 | 87,79 | 91,98 | 95,66 | 97 |
-| E3 (1 seed, 60 epoch) | 1,39 | 79,20 | 86,05 | 90,07 | 94,55 | 139 |
+| E3, lượt của đề cương (dừng sau 46/60 epoch) | 1,39 | 79,20 | 86,05 | 90,07 | 94,55 | 139 |
+| E3, chạy lại cùng cấu hình (seed 1, đủ 60 epoch) | 1,36 | 80,30 | 86,92 | 91,03 | 94,74 | 139 |
 | E3+ (TB 3 seed) | 1,188 ± 0,014 | 84,32 | 89,85 | 93,05 | 96,28 | 92 ± 7 |
 | **Decoder A (TB 3 seed)** | **1,149 ± 0,004** | **85,36** | 90,26 | 93,11 | 96,19 | 99 ± 5 |
 
@@ -56,7 +57,7 @@ Decoder A chưa giảm được số điểm sai trên 5 mm.
 | Kiểm định và phân tích | `phan_tich/analysis_cell.py` | 73 | Gộp 3 seed, phân tích theo điểm mốc, máy chụp, góc SNA/SNB/ANB |
 | Kiểm định và phân tích | `phan_tich/stats2.py` | 82 | Holm theo seed, bootstrap phân cấp (seed × ảnh) cho MRE và SDR@2, kiểm định ablation |
 | Kiểm định và phân tích | `phan_tich/thang_do.py` | 43 | Kiểm tra thang đo theo S–N, sai số chuẩn hoá theo máy chụp |
-| Kiểm định và phân tích | `phan_tich/so_lieu_bo_sung.py` | 46 | So với CephViT trên 150 ảnh, 19 điểm, điểm sai lớn, bước dịch, tách phần chênh của khử nhiễu |
+| Kiểm định và phân tích | `phan_tich/so_lieu_bo_sung.py` | 51 | So với CephViT trên 150 ảnh, 19 điểm, điểm sai lớn, bước dịch, tách phần chênh của khử nhiễu |
 | Kiểm định và phân tích | `phan_tich/figs.py` | 124 | Vẽ Hình 2.1 và Hình 4.1–4.8 của báo cáo |
 
 ## Cách chạy

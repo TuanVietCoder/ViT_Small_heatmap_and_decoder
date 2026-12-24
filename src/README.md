@@ -35,7 +35,7 @@ Mô hình có 4 phần. Phần nền (E3, E3+) cùng cấu trúc với bài gố
 | File | Làm gì |
 |---|---|
 | `train_vit_heatmap.py` | **Mô hình E3**: encoder ViT-Small + decoder heatmap (2 ConvTranspose, stride 4) + trọng tâm 7 × 7. Huấn luyện 60 epoch. File này cũng chứa dataset, loss heatmap và cách giải mã mà E3+ và decoder A dùng lại |
-| `predict_vit.py` | Dự đoán toạ độ bằng mô hình E3. Kết quả test: MRE 1,39 mm |
+| `predict_vit.py` | Dự đoán toạ độ bằng mô hình E3. Kết quả test: MRE 1,39 mm (lượt của đề cương), 1,36 mm (chạy lại với seed 1) |
 
 ## 5. E3+ (phần nền đã làm mạnh)
 

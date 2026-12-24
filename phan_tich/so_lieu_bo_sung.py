@@ -1,4 +1,4 @@
-# [PHÂN TÍCH] Các số trong báo cáo không nằm ở stats2.py, thang_do.py, analysis_cell.py (mục 4.5, 4.7, 4.12, 4.13, 5.2, 5.3).
+# [PHÂN TÍCH] Các số trong báo cáo không nằm ở stats2.py, thang_do.py, analysis_cell.py (mục 1.3.5, 4.5, 4.7, 4.12, 4.13, 5.2, 5.3).
 # Chạy từ thư mục gốc dự án; cần data/meta.csv, data/landmarks.csv và results/predictions_*_test.csv.
 import numpy as np, pandas as pd
 from scipy import stats
@@ -29,6 +29,11 @@ for n, X in (('decoder A', A), ('E3+', B)):
 i19 = list(range(16)) + [SYM.index(k) for k in ('UMT', 'UIT', 'LMT')]   # 19 điểm theo CephRes-MHNet
 for n, X in (('E3+', B), ('decoder A', A)):
     print(f'  19 điểm, {n}: MRE {X[:, :, i19].mean():.3f}, SDR@2 {100 * (X[:, :, i19] <= 2).mean():.2f}')
+
+print('== Mục 1.3.5 và Bảng 4.3: hai lượt chạy E3 (lượt của đề cương và lượt chạy lại seed 1)')
+for n in ('vit', 'vit_dev_s1'):
+    e = err(xy(n))
+    print(f'  {n}: MRE {e.mean():.3f}, SD {e.std():.2f}, SDR@2/2,5/3/4', [round(float(100 * (e <= t).mean()), 2) for t in (2, 2.5, 3, 4)], f'sai > 5 mm: {(e > 5).sum()}; E3+ thấp hơn {e.mean() - B.mean():.3f} mm')
 
 print('== Mục 4.5 và 4.12: số điểm sai > 5 mm')
 nb = lambda X: (X > 5).sum((1, 2))
