@@ -1,7 +1,7 @@
 # ViT-Small heatmap và decoder tinh chỉnh cho 29 điểm mốc sọ nghiêng (Aariz)
 
 Đồ án môn **Thị giác máy tính và nhận dạng mẫu** (cao học, HUIT).
-Tác giả: **Lê Đoàn Tuấn Việt** (Nhóm 4).
+Tác giả: Lê Đoàn Tuấn Việt (trưởng nhóm) · Trần Tuấn Tài · La Hoàng Tú · Võ Văn Hải
 
 Bài toán: xác định 29 điểm mốc giải phẫu trên phim X-quang sọ nghiêng của bộ dữ liệu
 Aariz (tải từ Figshare bằng `src/download_aariz.py`) (1.000 ảnh, 7 máy chụp, chia 700/150/150).
