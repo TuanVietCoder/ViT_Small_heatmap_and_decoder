@@ -68,12 +68,18 @@ class RefineStage(nn.Module):
 
 class VitRefineA(nn.Module):
     def __init__(self, model_name="vit_small_patch16_224", imgsz=768, n_kpts=NUM_KPTS, pretrained=True,
-                 stages=3, radii=(6.0, 3.0, 1.5), d=256, m=8, feat_grad=0.1, use_mm=True):
+                 stages=3, radii=(6.0, 3.0, 1.5), d=256, m=8, feat_grad=0.1, use_mm=True,
+                 fixed_cell_mm=1.05):
         super().__init__()
         e = T.VitHeatmap(model_name, imgsz, n_kpts, pretrained=pretrained)
         self.backbone, self.n_prefix, self.grid, self.hm = e.backbone, e.n_prefix, e.grid, e.hm
         self.n_kpts, self.radii, self.feat_grad, self.use_mm = n_kpts, tuple(radii[:stages]), feat_grad, use_mm
-        self.cfg = dict(stages=stages, radii=list(radii[:stages]), d=d, m=m, feat_grad=feat_grad, use_mm=use_mm)
+        # Ablation --no-mm: bán kính đổi sang ô lưới bằng MỘT kích thước ô chung (mm/ô) cho mọi ảnh,
+        # thay vì kích thước ô thật của từng ảnh. 1,05 mm/ô ~ kích thước ô trung bình trên tập train
+        # (192 ô, stride 4). Bản cũ dùng 0,45 (đặt nhầm, bán kính lớn gấp ~2,3 lần).
+        self.fixed_cell_mm = float(fixed_cell_mm)
+        self.cfg = dict(stages=stages, radii=list(radii[:stages]), d=d, m=m, feat_grad=feat_grad, use_mm=use_mm,
+                        fixed_cell_mm=self.fixed_cell_mm)
         dec = nn.ModuleDict()
         dec["up"] = e.decoder                     # giống E3
         dec["final"] = e.final
@@ -108,7 +114,7 @@ class VitRefineA(nn.Module):
         """p0 (B,K,2) ô lưới; cell_mm (B,2) mm mỗi ô. Trả về list [(p_t, logb_t)] sau mỗi tầng."""
         b, k, _ = p0.shape
         dec = self.decoder
-        mm2cell = (1.0 / cell_mm)[:, None, :] if self.use_mm else torch.full_like(cell_mm, 1 / 0.45)[:, None, :]
+        mm2cell = (1.0 / cell_mm)[:, None, :] if self.use_mm else torch.full_like(cell_mm, 1 / self.fixed_cell_mm)[:, None, :]
         q = dec["emb"].weight[None].expand(b, -1, -1) + dec["init"](self.sample(f4, f2, p0[:, :, None]).squeeze(2))
         p, outs = p0.detach(), []
         for st, r in zip(dec["stages"], self.radii):
