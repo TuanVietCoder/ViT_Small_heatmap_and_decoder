@@ -23,7 +23,7 @@ for split in ['test','valid']:
     E={}
     for tag,nm in [('base','vit_e3_geo100_s{}_cent'),('refA','refA_s{}_ref'),('refAcent','refA_s{}_cent')]:
         E[tag]=[err(nm.format(s),split) for s in (1,2,3)]
-    for tag,nm in [('nodn','refA_nodn_s1_ref'),('nomm','refA_nomm_s1_ref')]:
+    for tag,nm in [('nodn','refA_nodn_s1_ref'),('nomm','refA_nomm105_s1_ref')]:
         E[tag]=[err(nm,split)]
     ids=E['base'][0][1]; dev=meta.loc[ids,'machine'].to_numpy()
     o={}
@@ -56,7 +56,7 @@ for split in ['test','valid']:
     out[split]=o
 # duong hoc
 cs={}
-for n in ['vit_e3_geo100_s1','refA_s1','refA_nodn_s1','refA_nomm_s1']:
+for n in ['vit_e3_geo100_s1','refA_s1','refA_nodn_s1','refA_nomm105_s1']:
     try:
         c=pd.read_csv(f'{R}/results/checkpoint_selection_{n}.csv'); cs[n]={k:np.round(c[k].to_numpy(),3).tolist() for k in c.columns if k.startswith('val_') or k.startswith('loss')}
     except Exception as ex: cs[n]=str(ex)

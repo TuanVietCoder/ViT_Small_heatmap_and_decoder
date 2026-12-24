@@ -151,8 +151,8 @@ axs[0].legend(frameon=False, fontsize=9)
 plt.tight_layout(); plt.savefig(D + 'h45_device.png', bbox_inches='tight'); plt.close()
 
 # ---------- Hình 4.6: ablation
-names = ['Baseline E3+', 'A bỏ khử nhiễu', 'A không theo mm\n(hệ số sai)', 'Decoder A\nđầy đủ']
-mt = [1.204, 1.175, 1.147, 1.145]; mv = [1.176, 1.135, 1.107, 1.115]
+names = ['Baseline E3+', 'A bỏ khử nhiễu', 'A không theo mm', 'Decoder A\nđầy đủ']
+mt = [1.204, 1.175, 1.147, 1.145]; mv = [1.176, 1.135, 1.108, 1.115]
 fig, ax = plt.subplots(figsize=(6.8, 3.4)); x = np.arange(4)
 ax.bar(x - 0.2, mt, 0.4, color=[CB, CN, CN, CA], label='test')
 ax.bar(x + 0.2, mv, 0.4, color=[CB, CN, CN, CA], alpha=0.5, hatch='//', edgecolor='white', label='valid')

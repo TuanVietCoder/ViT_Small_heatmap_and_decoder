@@ -26,7 +26,7 @@ for sp in ['test', 'valid']:
     B = [err(f'vit_e3_geo100_s{s}_cent', sp) for s in (1, 2, 3)]
     A = [err(f'refA_s{s}_ref', sp) for s in (1, 2, 3)]
     P0 = [err(f'refA_s{s}_cent', sp) for s in (1, 2, 3)]
-    ND = err('refA_nodn_s1_ref', sp); NM = err('refA_nomm_s1_ref', sp)
+    ND = err('refA_nodn_s1_ref', sp); NM = err('refA_nomm105_s1_ref', sp)
     r = {'MRE_base': [e.mean() for e in B], 'MRE_A': [e.mean() for e in A], 'MRE_p0': [e.mean() for e in P0],
          'SDpt_base': np.mean([e.std() for e in B]), 'SDpt_A': np.mean([e.std() for e in A])}
     r['seed'] = [cmp(a, b) for a, b in zip(A, B)]
