@@ -29,13 +29,14 @@ Aariz (tải từ Figshare bằng `src/download_aariz.py`) (1.000 ảnh, 7 máy 
 So với E3+, decoder A giảm MRE 0,039 mm (113/150 ảnh tốt hơn, Wilcoxon theo ảnh p ≈ 2,7 × 10⁻⁹)
 và tăng SDR@2 1,04 điểm phần trăm (p < 0,001; tính theo ảnh của từng seed rồi lấy trung bình).
 Decoder A chưa giảm được số điểm sai trên 5 mm.
+Trên T4, decoder A chậm hơn E3+ khoảng 17–18% khi dùng AMP (24,1–26,7 so với 20,4–22,9 ms mỗi ảnh, hai lần đo).
 
 ## Cấu trúc thư mục
 
 - `src/`: dữ liệu, chấm điểm, E3, E3+, decoder A, kiểm định, chạy lại CephViT
 - `phan_tich/`: phân tích thống kê và vẽ hình cho báo cáo
 - `notebooks/CephViT_chay_lai.ipynb`: notebook Colab chạy lại CephViT
-- `ket_qua_log/`: file `*_metrics.json` của các lượt chạy, `report_analysis.json` và toạ độ dự đoán (`du_doan/`)
+- `ket_qua_log/`: file `*_metrics.json` của các lượt chạy, `report_analysis.json`, kết quả đo tốc độ trên T4 (`do_toc_do_T4.txt`) và toạ độ dự đoán (`du_doan/`)
 - `run_final.sh`: chuỗi lệnh tái lập kết quả
 - `docs/`: hình kiến trúc
 
@@ -59,6 +60,7 @@ Decoder A chưa giảm được số điểm sai trên 5 mm.
 | Kiểm định và phân tích | `phan_tich/thang_do.py` | 43 | Kiểm tra thang đo theo S–N, sai số chuẩn hoá theo máy chụp |
 | Kiểm định và phân tích | `phan_tich/so_lieu_bo_sung.py` | 51 | Hai lượt chạy E3, so với CephViT trên 150 ảnh, 19 điểm, điểm sai lớn, bước dịch, tách phần chênh của khử nhiễu |
 | Kiểm định và phân tích | `phan_tich/figs.py` | 124 | Vẽ Hình 2.1 và Hình 4.1–4.8 của báo cáo |
+| Tốc độ | `phan_tich/do_toc_do.py` | 58 | Đo thời gian suy luận của E3+ và decoder A trên GPU, in phiên bản thư viện |
 
 ## Cách chạy
 

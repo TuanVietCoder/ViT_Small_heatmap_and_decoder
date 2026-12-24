@@ -1,0 +1,16 @@
+Thời gian suy luận mỗi ảnh (768 x 768, batch 1, trọng số ngẫu nhiên), Google Colab, notebook Do_toc_do_suy_luan_T4.ipynb
+Mã đo: phan_tich/do_toc_do.py (cùng cách đo với notebook)
+Mã nguồn mô hình: commit fd10658
+GPU 0: Tesla T4
+Thu Dec 24 12:17:44 PM UTC 2026
+Python 3.13.18 | PyTorch 2.14.1+cu130 | CUDA 13.0 | timm 1.0.32 | OpenCV 4.14.0
+--- Lần đo 1
+AMP    E3+        trung vị 20.4 ms | TB 20.6 | SD 2.3 | p95 21.0 | n = 300
+AMP    Decoder A  trung vị 24.1 ms | TB 24.1 | SD 0.9 | p95 24.6 | n = 300
+32 bit E3+        trung vị 77.5 ms | TB 77.8 | SD 2.3 | p95 81.3 | n = 300
+32 bit Decoder A  trung vị 82.9 ms | TB 83.2 | SD 2.4 | p95 87.0 | n = 300
+--- Lần đo 2
+AMP    E3+        trung vị 22.9 ms | TB 23.0 | SD 0.4 | p95 23.5 | n = 300
+AMP    Decoder A  trung vị 26.7 ms | TB 26.8 | SD 0.4 | p95 27.5 | n = 300
+32 bit E3+        trung vị 85.3 ms | TB 85.2 | SD 1.4 | p95 87.3 | n = 300
+32 bit Decoder A  trung vị 89.6 ms | TB 89.6 | SD 2.0 | p95 92.9 | n = 300

@@ -64,3 +64,4 @@ python phan_tich/so_lieu_bo_sung.py   # so voi CephViT, 19 diem, diem sai lon, b
 python phan_tich/thang_do.py          # Bang 4.8: thang do theo S-N
 python phan_tich/analysis_cell.py     # theo diem moc, may chup, goc; tao results/report_analysis.json
 python phan_tich/figs.py              # Hinh 2.1 va Hinh 4.1 den 4.8
+python phan_tich/do_toc_do.py          # muc 3.9: thoi gian suy luan (can GPU, bao cao do tren T4)
