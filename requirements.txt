@@ -1,0 +1,11 @@
+torch
+torchvision
+timm>=1.0
+opencv-python-headless
+numpy
+pandas
+scipy
+matplotlib
+pillow
+huggingface_hub
+tabulate
