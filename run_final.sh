@@ -51,3 +51,11 @@ done
 
 # 5. Chay lai CephViT (bai bao goc) bang code + checkpoint tac gia (Hugging Face nlm-dir/CephViT)
 python src/cephvit_eval.py
+
+# 6. Phan tich cho bao cao (doc results/predictions_*.csv, chay sau buoc 5)
+# Khong muon huan luyen lai: mkdir -p results && cp ket_qua_log/du_doan/*.csv results/ roi chay tu day.
+python phan_tich/stats2.py            # Bang 4.5, 4.11: Holm, bootstrap phan cap (MRE va SDR@2)
+python phan_tich/so_lieu_bo_sung.py   # so voi CephViT, 19 diem, diem sai lon, buoc dich
+python phan_tich/thang_do.py          # Bang 4.8: thang do theo S-N
+python phan_tich/analysis_cell.py     # theo diem moc, may chup, goc; tao results/report_analysis.json
+python phan_tich/figs.py              # Hinh 2.1 va Hinh 4.1 den 4.8

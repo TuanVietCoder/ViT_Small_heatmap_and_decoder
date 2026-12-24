@@ -1,6 +1,7 @@
-# [PHÂN TÍCH] Gộp 3 seed của E3+ và decoder A; phân tích theo điểm mốc, máy chụp, góc SNA/SNB/ANB.
-import json, glob, re, numpy as np, pandas as pd
-R='/content/drive/MyDrive/ThS/ComputerVision'
+# [PHÂN TÍCH] Tạo results/report_analysis.json cho figs.py. Gộp 3 seed của E3+ và decoder A; phân tích theo điểm mốc, máy chụp, góc SNA/SNB/ANB.
+import json, glob, os, re, numpy as np, pandas as pd
+# Thư mục dự án (có data/ và results/): mặc định là thư mục đang đứng; trên Colab đặt CEPH_ROOT=/content/drive/MyDrive/ThS/ComputerVision
+R=os.environ.get('CEPH_ROOT','.')
 meta=pd.read_csv(R+'/data/meta.csv').set_index('id')
 gtall=pd.read_csv(R+'/data/landmarks.csv')
 SYM=['A','ANS','B','Me','N','Or','Pog','PNS','Pn','R','S','Ar','Co','Gn','Go','Po','LPM','LIT','LMT','UPM','UIA','UIT','UMT','LIA','Li','Ls','N`','Pog`','Sn']
@@ -31,7 +32,7 @@ for split in ['test','valid']:
         em=np.stack([x[0] for x in L])          # seeds,150,29
         d={'per_lm_mre':np.round(em.mean((0,1)),3).tolist(),
            'per_lm_out':np.round((em>5).sum((1)).mean(0),2).tolist(),
-           'per_img_mre':np.round(em.mean(2).mean(0),3).tolist(),
+           'per_img_mre':np.round(em.mean(2).mean(0),6).tolist(),
            'cdf':[round(float(100*(em<=t).mean()),2) for t in np.arange(0.25,6.01,0.25)],
            'dev':{dv:[round(float(em[:,dev==dv].mean()),3), round(float((em[:,dev==dv]>5).sum((1,2)).mean()),1), int((dev==dv).sum())] for dv in sorted(set(dev))},
            'hist_out':np.histogram(em[em>5],bins=[5,7.5,10,15,20,100])[0].tolist()}
