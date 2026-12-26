@@ -27,7 +27,7 @@ sys.path.insert(0, str(HERE.parent / "src"))
 
 from common import make_frame  # noqa: E402
 from download_aariz import FIGSHARE_URL, RemoteFile  # noqa: E402
-from fetch_landmarks import read_one  # noqa: E402
+from fetch_landmarks import ANNOTATORS, read_one  # noqa: E402
 
 # Theo thứ tự trong danh sách của demo. Chỉ lấy ảnh valid và test, vì ảnh train thì mô hình đã học.
 SAMPLES = [

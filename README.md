@@ -39,7 +39,7 @@ Trên T4, decoder A chậm hơn E3+ khoảng 17–18% khi dùng AMP (24,1–26,7
 - `ket_qua_log/`: file `*_metrics.json` của các lượt chạy, `report_analysis.json`, kết quả đo tốc độ trên T4 (`do_toc_do_T4.txt`) và toạ độ dự đoán (`du_doan/`)
 - `run_final.sh`: chuỗi lệnh tái lập kết quả
 - `docs/`: hình kiến trúc
-- `web_demo/`: trang web chạy thử decoder A, xem [hướng dẫn](web_demo/README.md)
+- `web_demo/`: trang web chạy thử decoder A, có bản Python và bản chạy trong trình duyệt, xem [hướng dẫn](web_demo/README.md)
 
 | Nhóm | File | Số dòng | Vai trò |
 |---|---|---|---|

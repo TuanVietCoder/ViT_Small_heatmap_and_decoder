@@ -26,6 +26,7 @@ from unittest import mock
 
 warnings.filterwarnings("ignore")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(1, str(Path(__file__).resolve().parents[1] / "pages"))
 
 import cv2
 import numpy as np
@@ -545,6 +546,134 @@ class DemoTest(unittest.TestCase):
             self.assertEqual(self.call(path, method="GET")[0], 200)
         self.assertEqual(self.call("/app.py", method="GET")[0], 404)
         self.assertIn('lang="vi"', self.call("/", method="GET")[1].decode())
+
+
+class PagesTest(unittest.TestCase):
+    """Bản chạy trong trình duyệt (pages/). Phần chạy mô hình bằng WebGPU phải thử trên trình duyệt thật."""
+
+    def test_tinh_toan_khop_python(self):
+        rng = np.random.default_rng(0)
+        nulls = lambda a: [[None if v != v else float(v) for v in q] for q in a]
+        points = [rng.uniform(200, 1800, (29, 2)) for _ in range(300)]
+        points[1][4] = np.nan           # thiếu điểm N
+        base = points[2].copy()
+        for i, (s, n, a, b) in enumerate([((0, 0), (700, -80), (690, 520), (650, 900)), ((0, 0), (700, -80), (640, 520), (690, 900)),
+                                          ((0, 0), (700, -80), (720, 520), (800, 900)), ((0, 0), (700, -80), (600, 520), (600, 900))]):
+            points[3 + i] = base.copy()  # đủ bốn loại lệch hàm
+            for sym, v in zip("SNAB", (s, n, a, b)):
+                points[3 + i][P.SYMBOLS.index(sym)] = v
+        gray = rng.integers(0, 256, 100 * 160)
+        img = np.array(gray, np.uint8).reshape(160, 100)
+        color = np.array(rng.integers(0, 256, (90, 80, 3)), np.uint8)
+        sizes = [(1972, 2201), (1000, 900), (3001, 2999), (64, 1537), (2000, 3072), (2817, 3072)]
+        machines = ["ART Plus", "Smart3D", "ProMax 2D"]
+        feats = [rng.normal(size=s) for s in ((6, 12, 12), (4, 48, 48), (3, 96, 96))]
+        p0 = np.concatenate([rng.uniform(0, 48, (27, 2)), [[-1, 50], [47.99, 0]]])
+        labels = [{"landmarks": [{"symbol": s, "value": {"x": float(x), "y": float(y)}} for s, (x, y) in zip(P.SYMBOLS, points[k])
+                                 if not (k == 2 and s == "A") and s != "Sn"]} for k in (0, 2)]
+        path = TMP_DIR / "pages.json"
+        flat = lambda a: [a.flatten().tolist(), a.shape[0]]
+        path.write_text(json.dumps({
+            "points": [nulls(p) for p in points], "symbols": P.SYMBOLS, "rule": {"anb": P.ANB_I, "sna": P.SNA_0, "snb": P.SNB_0},
+            "gray": gray.tolist(), "w": 100, "mean": P.MEAN, "std": P.STD, "sizes": sizes, "side": P.RAW_SIDE, "machines": machines,
+            "strips": P.NAME_STRIP, "tok": flat(feats[0]), "f4": flat(feats[1]), "f2": flat(feats[2]), "p0": p0.tolist(), "hm": 48,
+            "labels": labels, "rgba": cv2.cvtColor(color, cv2.COLOR_BGR2RGBA).flatten().tolist()}))
+        r = subprocess.run(["node", str(Path(__file__).with_name("pages_test.js")), str(path)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+
+        want = [P.angles(p) for p in points]
+        for a, b in zip(got["angles"], want):
+            for k in b:
+                self.assertEqual(a[k] is None, b[k] is None)
+                if b[k] is not None:
+                    self.assertAlmostEqual(a[k], b[k], delta=1e-3)
+        self.assertEqual(got["skeletal"], [P.skeletal(a) for a in want])
+        self.assertEqual({*got["skeletal"]}, {"I", "II", "IIIA", "IIIB", None})
+        x = torch.tensor(img.tolist(), dtype=torch.float32)[None] / 255
+        x = (x.repeat(3, 1, 1) - torch.tensor(P.MEAN)[:, None, None]) / torch.tensor(P.STD)[:, None, None]
+        np.testing.assert_allclose(got["tensor"], x.flatten().tolist(), atol=1e-5)
+        for (w, h), size in zip(sizes, got["shrink"]):
+            self.assertEqual(tuple(size), P.shrink(np.zeros((h, w), np.uint8)).shape[::-1])
+        for m, a in zip(machines, got["hidden"]):
+            self.assertEqual(a, P.hide_name(img, m).flatten().tolist())
+        maps = P.feature_maps(*(torch.tensor(f.tolist()) for f in feats), torch.tensor(p0.tolist()))
+        self.assertEqual(got["maps"]["token"], maps["token"])
+        self.assertEqual(got["maps"]["grid"], maps["grid"])
+        for k in ("sim", "f4", "f2"):
+            b = np.array(maps[k].flatten().tolist())
+            self.assertGreater(b.std(), 20)
+            self.assertLessEqual(np.abs(np.array(got["maps"][k]) - b).max(), 1, k)
+        e = np.linalg.norm(points[0] - points[1], axis=-1) * .1
+        self.assertAlmostEqual(got["errors"]["mean"], float(np.nanmean(e)), places=9)
+        self.assertIsNone(got["errors"]["each"][4])
+        both = np.stack([points[0], points[2]])
+        both[1, P.SYMBOLS.index("A")] = np.nan
+        mean = np.nanmean(both, axis=0)
+        for i, (sym, q) in enumerate(zip(P.SYMBOLS, got["labels"])):
+            self.assertEqual(q, [None, None]) if sym == "Sn" else np.testing.assert_allclose(q, mean[i])
+        self.assertEqual(got["png"], P.read_gray(cv2.imencode(".png", color)[1].tobytes()).flatten().tolist())
+        self.assertEqual(got["crc"], zlib.crc32(img.tobytes()))
+
+    def test_luong_chay(self):
+        """Che tên, CRC, chuyển GPU sang CPU, đứt mạng, luồng chết, chip Khớp/Lệch: chạy với trình duyệt giả."""
+        r = subprocess.run(["node", str(Path(__file__).with_name("pages_flow_test.js"))], capture_output=True, text=True, timeout=60)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "OK"), r.stderr)
+
+    def test_onnx_lech_thi_dung(self):
+        import dong_goi as D
+        D.check_diff(0.002)
+        for v in (0.011, float("nan")):
+            with self.assertRaises(SystemExit):
+                D.check_diff(v)
+
+    def test_khong_xoa_thu_muc_la(self):
+        """--out trỏ vào thư mục của người dùng, kể cả một trang Pages khác, thì phải dừng và giữ nguyên file."""
+        import dong_goi as D
+        with tempfile.TemporaryDirectory() as t:
+            for f in (".nojekyll", "cau_hinh.json", "bai_viet.html"):
+                (Path(t) / f).write_text("x")
+            with self.assertRaises(SystemExit):
+                D.build(Path(t), None)
+            self.assertEqual(len(list(Path(t).iterdir())), 3)
+
+    def test_goi_khong_co_anh(self):
+        """check_files phải chặn mọi file ngoài danh sách, nhất là ảnh và nhãn."""
+        import dong_goi as D
+        out = TMP_DIR / "goi"
+        for n in [*D.PAGE, "m.onnx", *("thu_vien/" + v for _, _, f in D.LIBS for v in f.values())]:
+            (out / n).parent.mkdir(parents=True, exist_ok=True)
+            (out / n).touch()
+        D.check_files(out, "m.onnx")
+        for n in ("a.png", "landmarks.csv", "thu_vien/b.jpg", "anh_mau/c.bmp"):
+            (out / n).parent.mkdir(exist_ok=True)
+            (out / n).touch()
+            with self.assertRaises(SystemExit):
+                D.check_files(out, "m.onnx")
+            (out / n).unlink()
+        (out / "app.js").unlink()
+        with self.assertRaises(SystemExit):
+            D.check_files(out, "m.onnx")
+
+    def test_danh_sach_anh_mau(self):
+        """mau.json chỉ có vị trí trong file zip, khớp với danh sách ảnh của bản Python."""
+        d = json.loads((P.HERE / "pages" / "mau.json").read_text(encoding="utf-8"))
+        self.assertEqual(d["url"], tai_ve.FIGSHARE_URL)
+        self.assertEqual([(a["split"], a["id"]) for a in d["anh"]], tai_ve.SAMPLES)
+        for a in d["anh"]:
+            row = app.SAMPLES.rows[a["id"]]
+            for k in ("machine", "pixel_size", "chon_san"):
+                self.assertEqual(a[k], row[k])
+            self.assertEqual(a["file"]["crc"], zlib.crc32(row["path"].read_bytes()))
+            self.assertEqual({*a}, {"id", "split", "machine", "pixel_size", "chon_san", "file", "nhan"})
+
+    def test_cung_giao_dien(self):
+        """Trang dùng đường dẫn tương đối để chạy được ở /ten-repo/, và chỉ gọi /api qua goi()."""
+        html = (P.HERE / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertNotRegex(html, r'(src|href)="/')
+        js = (P.HERE / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"\bfetch\(", js), ["fetch("])
+        self.assertEqual(sorted(re.findall(r'goi\("(/api/[a-z-]+)', js)), ["/api/chay", "/api/so-sanh", "/api/trang-thai"])
 
 
 if __name__ == "__main__":

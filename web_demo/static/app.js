@@ -1,6 +1,9 @@
 "use strict";
 const $ = (id) => document.getElementById(id),
   NS = "http://www.w3.org/2000/svg";
+// Bản GitHub Pages có thêm cau_noi.js, tính ngay trong trình duyệt thay cho app.py
+const WEB = globalThis.DEMO_WEB,
+  goi = (u, o) => (WEB ? WEB.goi(u, o) : fetch(u, o));
 const COL = { gt: "#ff7ad9", p0: "#ffb020", p: ["#ffb020", "#ffe45c", "#a6f06a", "#35e6e0"] };
 const S = {
   info: null,
@@ -1281,7 +1284,7 @@ function openList(on) {
   if (on) {
     const o = [...$("samplelist").children];
     (o.find((x) => x.getAttribute("aria-selected") === "true") || o[0])?.focus();
-    if (S.cmp.xong) loadCompare();
+    if (S.cmp.xong && !WEB) loadCompare(); // có thể vừa đổi trọng số
   }
 }
 function renderSamples() {
@@ -1297,12 +1300,14 @@ function renderSamples() {
   );
   $("samplebtn").disabled = S.busy || !mau.length;
   $("samplenote").textContent =
-    !S.cmp.xong || cs.length
-      ? "Khớp, Lệch: so loại lệch hàm tính từ điểm của mô hình với loại tính từ điểm bác sĩ. Số mm là sai số trung bình của 29 điểm." +
-        (S.cmp.xong
-          ? ` Có ${lech}/${cs.length} ảnh lệch${san.length ? `; ảnh ${san.join(", ")} được chọn sẵn để minh hoạ loại III nên tỉ lệ này không đại diện cho mô hình` : ""}.`
-          : "")
-      : "";
+    WEB && !cs.length
+      ? "Ảnh được tải từ bộ Aariz trên Figshare khi bạn chọn. Chạy xong ảnh nào thì ảnh đó có nhãn Khớp hoặc Lệch."
+      : !S.cmp.xong || cs.length
+        ? "Khớp, Lệch: so loại lệch hàm tính từ điểm của mô hình với loại tính từ điểm bác sĩ. Số mm là sai số trung bình của 29 điểm." +
+          (S.cmp.xong
+            ? ` Có ${lech}/${cs.length} ảnh lệch${san.length ? `; ảnh ${san.join(", ")} được chọn sẵn để minh hoạ loại III nên tỉ lệ này không đại diện cho mô hình` : ""}.`
+            : "")
+        : "";
   $("samplelist").replaceChildren(
     ...mau.map((a, i) => {
       const c = S.cmp.anh[a.id],
@@ -1349,7 +1354,7 @@ function renderSamples() {
 async function loadCompare() {
   // máy chủ tính lần lượt ở luồng nền, trang hỏi lại đến khi xong
   try {
-    S.cmp = await (await fetch("/api/so-sanh")).json();
+    S.cmp = await (await goi("/api/so-sanh")).json();
     const at = [...$("samplelist").children].indexOf(document.activeElement);
     renderSamples();
     renderStatus();
@@ -1373,12 +1378,14 @@ function renderStatus() {
   // chấm xanh: mô hình đã nạp vào bộ nhớ; chấm xám: chưa
   const on = S.info.co_trong_so && S.cmp.da_nap,
     t = on
-      ? "Mô hình decoder A đã nạp, sẵn sàng chạy"
+      ? "Mô hình decoder A đã nạp, sẵn sàng chạy" + (WEB ? ` trên ${WEB.noiChay()}` : "")
       : !S.info.co_trong_so
         ? "Chưa có trọng số decoder A, chỉ xem được nhãn bác sĩ"
-        : S.cmp.xong
-          ? "Chưa nạp được mô hình, xem lỗi ở cửa sổ dòng lệnh"
-          : "Đang nạp mô hình";
+        : WEB
+          ? "Mô hình sẽ được tải khi chạy ảnh đầu tiên"
+          : S.cmp.xong
+            ? "Chưa nạp được mô hình, xem lỗi ở cửa sổ dòng lệnh"
+            : "Đang nạp mô hình";
   $("status").className = "dot-status" + (on ? " on" : "");
   $("status").setAttribute("aria-label", t);
   $("status").setAttribute("data-tip", t);
@@ -1419,7 +1426,7 @@ async function go() {
   message("");
   renderControls();
   try {
-    const a = await fetch("/api/chay?" + q, { method: "POST", body: f || null }),
+    const a = await goi("/api/chay?" + q, { method: "POST", body: f || null }),
       d = await a.json();
     if (!a.ok) throw new Error(d.error);
     const heat = d.model ? await loadHeat(d.model.heat_png) : null,
@@ -1437,10 +1444,15 @@ async function go() {
   } catch (e) {
     clear("Chưa có kết quả.");
     message(
-      e instanceof TypeError ? "Không kết nối được với máy chủ. Hãy kiểm tra cửa sổ dòng lệnh." : e.message,
+      !(e instanceof TypeError)
+        ? e.message
+        : WEB
+          ? "Có lỗi khi hiển thị kết quả. Hãy tải lại trang."
+          : "Không kết nối được với máy chủ. Hãy kiểm tra cửa sổ dòng lệnh.",
     );
   } finally {
     S.busy = false;
+    if (WEB) await loadCompare(); // cập nhật chip của ảnh vừa chạy và chấm trạng thái, kể cả khi lỗi
     renderControls();
   }
 }
@@ -1580,7 +1592,12 @@ $("file").addEventListener("change", () => {
       : "Chưa có trọng số decoder A nên chưa chạy được trên ảnh tải lên. Hãy chép decoderA.pt vào thư mục web_demo/trong_so rồi tải lại trang.",
   );
 });
-fetch("/api/trang-thai")
+if (WEB)
+  WEB.tien = (t, dai) => {
+    $("run").textContent = t;
+    if (!S.res && dai) clear(dai);
+  };
+goi("/api/trang-thai")
   .then((r) => r.json())
   .then((i) => {
     S.info = i;
@@ -1597,4 +1614,4 @@ fetch("/api/trang-thai")
         : [el("p", {}, "Máy chưa có trọng số decoder A nên hiện chỉ xem được nhãn bác sĩ của ảnh mẫu.")]),
     );
   })
-  .catch(() => message("Không kết nối được với máy chủ."));
+  .catch(() => message(WEB ? "Không tải được trang. Hãy thử tải lại." : "Không kết nối được với máy chủ."));

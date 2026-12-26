@@ -25,6 +25,38 @@ Lần chạy đầu cần mạng, `app.py` tự tải những file không có tr
 Tải không được thì trang vẫn mở, cửa sổ dòng lệnh báo thiếu file nào. Muốn dùng trọng số khác thì đặt biến môi trường
 `CEPH_WEIGHTS`; đó là file `best_mre.pt` do `src/train_refine_a.py` tạo ra.
 
+## Bản chạy trong trình duyệt (GitHub Pages)
+
+Thư mục `pages/` tạo ra một trang web tĩnh dùng chung giao diện với bản Python, nhưng mô hình chạy ngay trên máy người xem.
+Mô hình vẫn là `decoderA.pt`, đổi sang định dạng ONNX 32 bit, không nén. Máy có GPU thì chạy bằng WebGPU,
+không có thì tự chuyển sang CPU. Ảnh người xem tải lên không gửi đi đâu.
+
+| | Bản Python | Bản trình duyệt |
+|---|---|---|
+| Chạy mô hình | PyTorch | onnxruntime-web (WebGPU hoặc CPU) |
+| Thu nhỏ ảnh | OpenCV | OpenCV.js, cùng `INTER_AREA` |
+
+Trên 13 ảnh mẫu, điểm cuối của hai bản lệch nhau không quá 0,005 pixel và cho cùng loại lệch hàm. Mô hình chạy khoảng
+0,9 giây mỗi ảnh với WebGPU, 7 giây với CPU. Cả hai đều đo trên Chrome, máy Mac M1; Safari và Firefox chưa đo.
+PNG có nền trong suốt có thể lệch vài pixel vì trình duyệt đọc loại ảnh này khác OpenCV.
+Số liệu trong báo cáo lấy từ mã trong `src/`, không lấy từ bản này.
+
+Đưa lên Pages: chủ repo vào Settings → Pages, mục Source chọn **GitHub Actions**, rồi vào tab Actions chạy
+"Demo tren GitHub Pages". Từ đó mỗi lần `main` đổi phần demo thì trang tự cập nhật.
+
+Chạy thử trên máy:
+
+```bash
+pip install onnx onnxruntime
+python3 web_demo/pages/dong_goi.py --out _site
+python3 -m http.server 8080 -d _site
+```
+
+Mở http://localhost:8080. Thêm `?cpu` vào cuối địa chỉ để thử khi không dùng GPU.
+
+- Lần chạy đầu phải tải khoảng 155 MB (mô hình và thư viện), nên mở bằng máy tính.
+- Trang không chứa ảnh bệnh nhân. Ảnh mẫu do trình duyệt tải thẳng từ Figshare; Figshare có lúc chặn, khi đó hãy tải ảnh lên.
+
 ## Lưu ý
 
 - Phim của máy ART Plus và Smart3D còn tên bệnh nhân ở mép dưới. Demo che khi hiển thị nhưng file gốc thì vẫn còn,
