@@ -73,6 +73,25 @@ Thứ tự: dữ liệu → E3 → E3+ (3 seed) → decoder A (3 seed) → ablat
 Bước cuối của `run_final.sh` chạy các script trong `phan_tich/` để tạo số liệu và hình của báo cáo.
 Mỗi lượt huấn luyện mất khoảng 2–2,6 giờ trên GPU T4 (Colab).
 
+### Trọng số đã huấn luyện (seed 1)
+
+| File | Mô hình | MRE trên tập test | Tên gốc khi huấn luyện |
+|---|---|---|---|
+| `decoderA_seed1.pt` (113 MB) | Decoder A | 1,145 mm | `runs/pose/refA_s1/weights/best_mre.pt` |
+| `E3plus_seed1.pt` (100 MB) | E3+ | 1,204 mm | `runs/pose/vit_e3_geo100_s1/weights/best_mre.pt` |
+
+Tải hai file ở mục [Releases](https://github.com/TuanVietCoder/ViT_Small_heatmap_and_decoder/releases) của kho này (file quá lớn nên không để chung với mã).
+
+Đặt hai file ở thư mục gốc của kho rồi dự đoán lại trên tập test (cần chạy hai lệnh tạo dữ liệu ở mục dưới trước):
+
+```bash
+mkdir -p runs/pose/refA_s1/weights runs/pose/vit_e3_geo100_s1/weights
+cp decoderA_seed1.pt runs/pose/refA_s1/weights/best_mre.pt
+cp E3plus_seed1.pt runs/pose/vit_e3_geo100_s1/weights/best_mre.pt
+python src/train_refine_a.py --predict --name refA_s1 --split test
+python src/train_vit_ms2.py --predict --name vit_e3_geo100_s1 --split test
+```
+
 ### Kiểm tra số liệu mà không cần huấn luyện lại
 
 Toạ độ dự đoán và đường học của các lượt chạy dùng trong báo cáo nằm ở `ket_qua_log/du_doan/`. Nhãn chuẩn và ảnh thuộc bộ Aariz nên không đăng lại ở đây;
