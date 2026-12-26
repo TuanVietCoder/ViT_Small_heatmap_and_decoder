@@ -142,6 +142,11 @@ footer {
   border-bottom: 1px solid var(--line);
   font-size: 13px;
 }
+.list .local {
+  display: block;
+  width: calc(100% - 24px);
+  margin: 8px 12px 4px;
+}
 .list ul {
   list-style: none;
   margin: 0;

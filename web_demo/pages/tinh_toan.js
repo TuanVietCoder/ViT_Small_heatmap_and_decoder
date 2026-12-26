@@ -141,6 +141,17 @@ const TinhToan = {
     });
   },
 
+  // landmarks.csv do tai_ve.py ghi: mỗi dòng một ảnh, cột là <ký hiệu>_x, <ký hiệu>_y
+  readLabels(csv, symbols) {
+    const [head, ...rows] = csv
+        .trim()
+        .split(/\r?\n/)
+        .map((r) => r.split(",")),
+      cols = symbols.map((s) => ["_x", "_y"].map((k) => head.indexOf(s + k)));
+    if (head[0] !== "id" || cols.flat().includes(-1)) return new Map();
+    return new Map(rows.map((r) => [r[0], cols.map((c) => c.map((i) => (r[i] ? Number(r[i]) : NaN)))]));
+  },
+
   crc32(bytes) {
     let c = -1;
     for (const b of bytes) {

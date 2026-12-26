@@ -5,8 +5,16 @@ globalThis.DEMO_WEB = (() => {
     cpu = new URLSearchParams(location.search).has("cpu"), // thêm ?cpu vào địa chỉ để thử bản không dùng GPU
     done = {};
   let worker = null,
-    device = null;
-  const web = { goi, noiChay: () => (device === "webgpu" ? "GPU (WebGPU)" : "CPU"), tien() {} };
+    device = null,
+    truoc = Promise.resolve(); // việc đang làm; việc sau đợi việc trước xong
+  const web = {
+    goi,
+    nap,
+    layTuMay,
+    coSan: [],
+    noiChay: () => (device === "webgpu" ? "GPU (WebGPU)" : "CPU"),
+    tien() {},
+  };
   const tra = (ok, d) => ({ ok, json: async () => d });
 
   function dong() {
@@ -14,6 +22,20 @@ globalThis.DEMO_WEB = (() => {
     worker = device = null;
   }
   function chay(viec) {
+    const kq = truoc.then(() => lam(viec));
+    truoc = kq.catch(() => {});
+    return kq;
+  }
+  // gọi khi mở trang: tải và nạp sẵn mô hình
+  async function nap() {
+    const d = await chay({ nap: true, cpu });
+    device = d.model.device;
+    web.coSan = d.co_san;
+  }
+  async function layTuMay(files) {
+    web.coSan = (await chay({ thu_muc: [...files] })).co_san;
+  }
+  function lam(viec) {
     return new Promise((ok, loi) => {
       worker ??= new Worker("xu_ly.js");
       worker.onmessage = ({ data: d }) => {

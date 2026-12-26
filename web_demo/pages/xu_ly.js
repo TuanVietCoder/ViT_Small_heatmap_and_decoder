@@ -33,18 +33,23 @@ async function config() {
   await cvReady;
 }
 
+// đọc từ bộ nhớ đệm; chưa có hoặc bị hỏng thì trả null để tải lại
+async function docKho(store, key) {
+  try {
+    return (await (await store?.match(key))?.arrayBuffer()) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // ---------- mô hình ----------
 
 async function modelBytes() {
   const { file, size } = cfg.mo_hinh,
     url = new URL(file, location.href).href,
     store = await self.caches?.open("decoder-a").catch(() => null),
-    old = await store?.match(url);
-  if (old) {
-    tien("Đang nạp mô hình…");
-    const b = await old.arrayBuffer();
-    if (b.byteLength === size) return b;
-  }
+    old = await docKho(store, url);
+  if (old?.byteLength === size) return old;
   const r = await tai(url);
   if (!r.ok) throw new LoiDemo("Không tải được mô hình. Hãy thử lại sau.");
   const buf = new Uint8Array(size),
@@ -61,10 +66,7 @@ async function modelBytes() {
     const pc = Math.floor((at / size) * 100);
     if (pc > shown) {
       shown = pc;
-      tien(
-        `Đang tải mô hình ${pc}%`,
-        `Đang tải mô hình decoder A (${MB(size)} MB), chỉ tải ở lần đầu: ${pc}%`,
-      );
+      tien(`Đang tải mô hình ${pc}%`, `Đang tải mô hình decoder A (${MB(size)} MB), chỉ tải một lần: ${pc}%`);
     }
   }
   try {
@@ -105,6 +107,18 @@ async function open(kind) {
   session = await ort.InferenceSession.create(bytes, { executionProviders: [kind] });
   device = kind === "webgpu" ? "webgpu" : "cpu";
 }
+// nạp mô hình bằng GPU nếu có, không được thì bằng CPU
+async function napMoHinh(onlyCpu) {
+  if (!session && !onlyCpu && (await hasGpu())) {
+    try {
+      await open("webgpu");
+    } catch (e) {
+      if (e instanceof LoiDemo) throw e; // lỗi tải file, đổi sang CPU cũng vậy
+      console.warn("Không nạp được bằng WebGPU, chuyển sang CPU:", e);
+    }
+  }
+  if (!session) await open("wasm");
+}
 async function infer(x, cell, onlyCpu) {
   const n = cfg.imgsz,
     run = async () => {
@@ -116,14 +130,7 @@ async function infer(x, cell, onlyCpu) {
         });
       return { out, ms: performance.now() - t0 };
     };
-  if (!session && !onlyCpu && (await hasGpu())) {
-    try {
-      await open("webgpu");
-    } catch (e) {
-      if (e instanceof LoiDemo) throw e; // lỗi tải file, đổi sang CPU cũng vậy
-      console.warn("Không nạp được bằng WebGPU, chuyển sang CPU:", e);
-    }
-  }
+  await napMoHinh(onlyCpu);
   if (device === "webgpu") {
     try {
       return await run();
@@ -131,9 +138,9 @@ async function infer(x, cell, onlyCpu) {
       console.warn("WebGPU chạy lỗi, chuyển sang CPU:", e);
       await session.release().catch(() => {}); // trả bộ nhớ GPU
       session = device = null;
+      await open("wasm");
     }
   }
-  if (!session) await open("wasm");
   return run();
 }
 
@@ -216,13 +223,20 @@ async function zipRange(at, size) {
   if (r.status !== 206) {
     r.body?.cancel();
     throw new LoiDemo(
-      "Figshare đang tạm chặn việc tải ảnh mẫu. Hãy đợi một lát rồi thử lại, hoặc tải ảnh của bạn lên.",
+      "Figshare đang tạm chặn việc tải ảnh mẫu. Hãy mở danh sách ảnh mẫu và bấm “Lấy ảnh mẫu từ máy”, hoặc tải ảnh của bạn lên.",
     );
   }
   zipUrl = r.url;
   return r;
 }
+// ảnh mẫu đã có lần nào thì giữ lại trong trình duyệt, lần sau không cần Figshare nữa
+const khoAnh = async () => (await self.caches?.open("anh-mau").catch(() => null)) ?? null;
+const khoa = (ten) => new URL(`anh-mau-${ten}`, location.href).href;
 async function zipEntry({ at, size, deflate, crc }) {
+  const store = await khoAnh(),
+    key = khoa(crc),
+    old = await docKho(store, key);
+  if (old && T.crc32(new Uint8Array(old)) === crc) return new Uint8Array(old);
   const r = await zipRange(at, size);
   const body = deflate ? r.body.pipeThrough(new DecompressionStream("deflate-raw")) : r.body,
     b = new Uint8Array(
@@ -231,12 +245,28 @@ async function zipEntry({ at, size, deflate, crc }) {
       }),
     );
   if (T.crc32(b) !== crc) throw new LoiDemo("Ảnh mẫu tải về bị lỗi. Hãy thử lại.");
+  await store?.put(key, new Response(b)).catch(() => {});
   return b;
+}
+// nhãn đã giữ trong trình duyệt; chưa có hoặc hỏng thì trả null
+async function docNhan(kho, id) {
+  try {
+    const gt = JSON.parse(new TextDecoder().decode(await docKho(kho, khoa(id))));
+    return gt.length === cfg.ky_hieu.length ? gt.map((p) => p.map((v) => v ?? NaN)) : null;
+  } catch {
+    return null;
+  }
 }
 async function sample(id) {
   if (!samples.has(id)) {
     const m = cfg.mau.anh.find((a) => a.id === id);
     if (!m) throw new LoiDemo("Không có ảnh mẫu này.");
+    const kho = await khoAnh(),
+      nhan = await docNhan(kho, id);
+    if (nhan) {
+      samples.set(id, { blob: new Blob([await zipEntry(m.file)]), machine: m.machine, gt: nhan });
+      return samples.get(id);
+    }
     tien(
       "Đang tải ảnh mẫu…",
       `Đang tải ảnh mẫu từ bộ Aariz trên Figshare (${(m.file.size / 1e6).toFixed(1).replace(".", ",")} MB)…`,
@@ -246,9 +276,45 @@ async function sample(id) {
       [file, ...others] = await Promise.all([m.file, ...rest].map(zipEntry)),
       labels = [label, ...others];
     const text = labels.map((b) => JSON.parse(new TextDecoder().decode(b)));
-    samples.set(id, { blob: new Blob([file]), machine: m.machine, gt: T.meanLabels(text, cfg.ky_hieu) });
+    const gt = T.meanLabels(text, cfg.ky_hieu);
+    samples.set(id, { blob: new Blob([file]), machine: m.machine, gt });
+    await kho?.put(khoa(id), new Response(JSON.stringify(gt))).catch(() => {});
   }
   return samples.get(id);
+}
+
+// lấy ảnh mẫu từ thư mục web_demo/anh_mau trên máy người dùng (app.py tải về sẵn), không gửi đi đâu
+async function layTuMay(files) {
+  const csv = files.find((f) => f.name === "landmarks.csv"),
+    nhan = csv ? T.readLabels(await csv.text(), cfg.ky_hieu) : new Map(),
+    store = await khoAnh();
+  if (!nhan.size)
+    throw new LoiDemo(
+      "Thư mục này không có nhãn của ảnh mẫu. Hãy chọn thư mục web_demo/anh_mau của bản Python.",
+    );
+  let n = 0;
+  for (const m of cfg.mau.anh) {
+    const f = files.find((f) => f.name.startsWith(m.id + ".")),
+      gt = nhan.get(m.id),
+      b = f && gt && new Uint8Array(await f.arrayBuffer());
+    if (!b || T.crc32(b) !== m.file.crc) continue; // thiếu, hoặc không đúng ảnh gốc
+    samples.set(m.id, { blob: new Blob([b]), machine: m.machine, gt });
+    try {
+      await store?.put(khoa(m.file.crc), new Response(b));
+      await store?.put(khoa(m.id), new Response(JSON.stringify(gt)));
+    } catch {
+      // hết chỗ lưu thì chỉ dùng được đến khi đóng trang
+    }
+    n++;
+  }
+  if (!n) throw new LoiDemo("Không tìm thấy ảnh mẫu nào đúng với bộ Aariz trong thư mục này.");
+}
+// những ảnh mẫu chạy được ngay, không cần Figshare
+async function coSan() {
+  const co = new Set((await (await khoAnh())?.keys().catch(() => []))?.map((r) => r.url));
+  return cfg.mau.anh
+    .filter((m) => samples.has(m.id) || (co.has(khoa(m.file.crc)) && co.has(khoa(m.id))))
+    .map((m) => m.id);
 }
 
 // ---------- một lượt chạy ----------
@@ -332,7 +398,15 @@ async function analyse({ mau, file, mm, cpu }) {
 
 onmessage = async ({ data }) => {
   try {
-    postMessage({ xong: await analyse(data) });
+    if (data.nap) {
+      await config();
+      await napMoHinh(data.cpu);
+      postMessage({ xong: { model: { device }, co_san: await coSan() } });
+    } else if (data.thu_muc) {
+      await config();
+      await layTuMay(data.thu_muc);
+      postMessage({ xong: { co_san: await coSan() } });
+    } else postMessage({ xong: await analyse(data) });
   } catch (e) {
     console.error(e);
     const t =

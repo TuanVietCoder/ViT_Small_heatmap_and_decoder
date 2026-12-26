@@ -54,8 +54,15 @@ python3 -m http.server 8080 -d _site
 
 Mở http://localhost:8080. Thêm `?cpu` vào cuối địa chỉ để thử khi không dùng GPU.
 
-- Lần chạy đầu phải tải khoảng 155 MB (mô hình và thư viện), nên mở bằng máy tính.
-- Trang không chứa ảnh bệnh nhân. Ảnh mẫu do trình duyệt tải thẳng từ Figshare; Figshare có lúc chặn, khi đó hãy tải ảnh lên.
+- Mở trang là tải mô hình ngay (khoảng 155 MB cả thư viện), nên mở bằng máy tính. Mô hình được giữ trong bộ nhớ đệm
+  của trình duyệt, tải lại trang không phải tải lại; cửa sổ ẩn danh thì mỗi lần mở đều tải lại.
+- Trang không chứa ảnh bệnh nhân. Ảnh mẫu do trình duyệt tải thẳng từ Figshare; ảnh nào tải được rồi thì trình duyệt
+  giữ lại. Figshare hay chặn, khi đó làm như dưới đây.
+
+Lấy ảnh mẫu từ máy: chạy `python3 web_demo/app.py` một lần để có thư mục `web_demo/anh_mau`, mở trang, bấm **Chọn ảnh mẫu**,
+bấm **Lấy ảnh mẫu từ máy** rồi chọn thư mục đó. Trình duyệt giữ lại 13 ảnh và nhãn bác sĩ cho các lần mở sau. Trình duyệt có thể
+hỏi có "tải lên" thư mục không, nhưng ảnh chỉ được đọc trên máy, không gửi đi đâu.
+Ảnh gốc còn tên bệnh nhân nằm lại trong trình duyệt, nên nếu dùng máy chung thì xoá dữ liệu của trang sau khi dùng.
 
 ## Lưu ý
 

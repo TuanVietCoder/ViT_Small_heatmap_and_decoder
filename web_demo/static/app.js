@@ -15,6 +15,8 @@ const S = {
   sim: null,
   f4: false,
   busy: false,
+  nap: false, // bản web: đang nạp sẵn mô hình
+  tai: "", // bản web: đang tải tới đâu
   heat: null,
   view: { k: 1, x: 0.5, y: 0.5 },
   near: 20,
@@ -1301,7 +1303,9 @@ function renderSamples() {
   $("samplebtn").disabled = S.busy || !mau.length;
   $("samplenote").textContent =
     WEB && !cs.length
-      ? "Ảnh được tải từ bộ Aariz trên Figshare khi bạn chọn. Chạy xong ảnh nào thì ảnh đó có nhãn Khớp hoặc Lệch."
+      ? WEB.coSan.length
+        ? `Có sẵn ${WEB.coSan.length}/${mau.length} ảnh trong trình duyệt này. Chạy xong ảnh nào thì ảnh đó có nhãn Khớp hoặc Lệch.`
+        : "Ảnh được tải từ bộ Aariz trên Figshare khi bạn chọn. Nếu Figshare chặn, bấm “Lấy ảnh mẫu từ máy” rồi chọn thư mục web_demo/anh_mau của bản Python. Ảnh không gửi đi đâu."
       : !S.cmp.xong || cs.length
         ? "Khớp, Lệch: so loại lệch hàm tính từ điểm của mô hình với loại tính từ điểm bác sĩ. Số mm là sai số trung bình của 29 điểm." +
           (S.cmp.xong
@@ -1371,7 +1375,7 @@ function renderControls() {
   renderSamples();
   $("file").disabled = $("mm").disabled = S.busy; // không cho đổi ảnh khi đang chạy
   $("run").disabled = S.busy || !S.info.co_trong_so || (!S.sample && !$("file").files.length);
-  $("run").textContent = S.busy ? "Đang xử lý…" : "Xác định điểm mốc";
+  $("run").textContent = S.busy ? S.tai || "Đang xử lý…" : "Xác định điểm mốc";
   renderStatus();
 }
 function renderStatus() {
@@ -1382,7 +1386,7 @@ function renderStatus() {
       : !S.info.co_trong_so
         ? "Chưa có trọng số decoder A, chỉ xem được nhãn bác sĩ"
         : WEB
-          ? "Mô hình sẽ được tải khi chạy ảnh đầu tiên"
+          ? S.tai || "Chưa nạp được mô hình, trang sẽ thử lại khi bạn chạy ảnh"
           : S.cmp.xong
             ? "Chưa nạp được mô hình, xem lỗi ở cửa sổ dòng lệnh"
             : "Đang nạp mô hình";
@@ -1452,6 +1456,7 @@ async function go() {
     );
   } finally {
     S.busy = false;
+    if (!S.nap) S.tai = "";
     if (WEB) await loadCompare(); // cập nhật chip của ảnh vừa chạy và chấm trạng thái, kể cả khi lỗi
     renderControls();
   }
@@ -1592,11 +1597,62 @@ $("file").addEventListener("change", () => {
       : "Chưa có trọng số decoder A nên chưa chạy được trên ảnh tải lên. Hãy chép decoderA.pt vào thư mục web_demo/trong_so rồi tải lại trang.",
   );
 });
+const stageNote = (t) => S.res || $("stage").replaceChildren(el("p", { class: "empty" }, t));
+if (WEB) {
+  // Figshare hay chặn trang web, nên cho lấy ảnh mẫu từ thư mục mà bản Python đã tải về
+  const o = el("input", { type: "file", multiple: true, hidden: true, webkitdirectory: true }),
+    nut = el("button", { type: "button", class: "local", onclick: () => o.click() }, "Lấy ảnh mẫu từ máy");
+  o.addEventListener("change", async () => {
+    const f = [...o.files];
+    o.value = ""; // để chọn lại được đúng thư mục đó
+    if (!f.length) return;
+    nut.disabled = true; // không khoá cả trang: mô hình có thể đang nạp, việc đọc ảnh đợi sau đó
+    nut.textContent = S.nap ? "Đợi nạp xong mô hình rồi đọc ảnh…" : "Đang đọc ảnh…";
+    message("");
+    try {
+      await WEB.layTuMay(f);
+    } catch (e) {
+      message(e.message);
+    }
+    nut.disabled = false;
+    nut.textContent = "Lấy ảnh mẫu từ máy";
+    renderSamples();
+    if (!S.busy) openList(WEB.coSan.length > 0);
+  });
+  $("samplenote").after(nut, o);
+}
 if (WEB)
   WEB.tien = (t, dai) => {
-    $("run").textContent = t;
-    if (!S.res && dai) clear(dai);
+    S.tai = t;
+    if (S.busy) $("run").textContent = t;
+    if (dai) stageNote(dai);
+    renderStatus();
   };
+async function preload() {
+  // bản web: tải mô hình ngay khi mở trang, không chặn việc chọn ảnh
+  let loi = "";
+  S.nap = true;
+  S.tai = "Đang chuẩn bị mô hình…";
+  renderStatus();
+  try {
+    await WEB.nap();
+  } catch (e) {
+    loi = e.message;
+  }
+  S.nap = false;
+  if (S.busy) return; // đang chạy ảnh thì lượt đó tự báo kết quả hoặc lỗi
+  S.tai = "";
+  stageNote(
+    loi
+      ? "Chưa tải được mô hình."
+      : "Mô hình đã sẵn sàng. " +
+          ($("file").files.length
+            ? "Bấm “Xác định điểm mốc” để chạy trên ảnh vừa chọn."
+            : "Hãy chọn ảnh mẫu hoặc tải ảnh lên."),
+  );
+  if (loi) message(loi);
+  loadCompare();
+}
 goi("/api/trang-thai")
   .then((r) => r.json())
   .then((i) => {
@@ -1606,6 +1662,7 @@ goi("/api/trang-thai")
     renderSteps();
     renderTabs();
     loadCompare();
+    if (WEB) preload();
     $("explain").replaceChildren(
       el("h2", {}, "Demo chạy như thế nào"),
       el("p", {}, "Chọn ảnh, sau đó bấm lần lượt từng bước phía trên để xem ảnh đi qua pipeline của nhóm."),

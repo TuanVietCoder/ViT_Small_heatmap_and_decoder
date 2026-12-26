@@ -620,6 +620,11 @@ class PagesTest(unittest.TestCase):
         r = subprocess.run(["node", str(Path(__file__).with_name("pages_flow_test.js"))], capture_output=True, text=True, timeout=60)
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "OK"), r.stderr)
 
+    def test_giao_dien_ban_web(self):
+        """app.js ở chế độ web: nạp sẵn mô hình khi mở trang, tiến độ, thông báo."""
+        r = subprocess.run(["node", str(Path(__file__).with_name("pages_ui_test.js"))], capture_output=True, text=True, timeout=60)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "OK"), r.stderr)
+
     def test_onnx_lech_thi_dung(self):
         import dong_goi as D
         D.check_diff(0.002)

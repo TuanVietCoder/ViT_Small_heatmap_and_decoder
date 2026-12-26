@@ -60,6 +60,28 @@ async function cauNoi() {
   assert.strictEqual(web.noiChay(), "CPU");
   assert.strictEqual((await soSanh()).anh.m1.khop, false);
 
+  // thư mục ảnh trên máy: chuyển nguyên cho luồng tính toán, nhận lại danh sách ảnh có sẵn
+  ctx.dap = (w, v) => w.onmessage({ data: { xong: { co_san: v.thu_muc.map((f) => f.name) } } });
+  await web.layTuMay([{ name: "m1" }]);
+  assert.strictEqual([...web.coSan].join(), "m1");
+
+  // mở trang: nạp sẵn mô hình; bấm chạy trong lúc đang nạp thì phải đợi, không chạy chồng
+  ctx.dap = xong("webgpu", "I");
+  const thuTu = [];
+  ctx.dap = (w, v) => {
+    thuTu.push(v.nap ? "nap" : "chay");
+    assert.strictEqual(v.cpu, false); // ?cpu phải tới được luồng tính toán
+    setTimeout(() => (thuTu.push("xong"), xong("webgpu", "I")(w)), 5);
+  };
+  assert.strictEqual(web.noiChay(), "CPU"); // lượt trước chạy CPU
+  await Promise.all([web.nap().then(() => assert.match(web.noiChay(), /GPU/)), chay("mm=0,1", { size: 1 })]);
+  assert.strictEqual(thuTu.join(), "nap,xong,chay,xong");
+  assert.match(web.noiChay(), /GPU/);
+  ctx.dap = (w) => w.onmessage({ data: { loi: "mất mạng", hong: false } });
+  await assert.rejects(web.nap(), /mất mạng/);
+  ctx.dap = xong("webgpu", "I");
+  assert((await chay("mm=0,1", { size: 1 }))[0]); // nạp lỗi vẫn không chặn lượt sau
+
   // lỗi thường: giữ luồng; lỗi hỏng hoặc luồng chết: bỏ luồng, chấm trạng thái về chưa nạp, lần sau chạy lại được
   ctx.dap = (w) => w.onmessage({ data: { loi: "ảnh hỏng", hong: false } });
   assert.strictEqual((await chay("mm=0,1", { size: 1 }))[1].error, "ảnh hỏng");
@@ -247,6 +269,21 @@ function luong(opt = {}) {
     },
   });
   ctx.self = ctx;
+  if (opt.kho)
+    ctx.caches = {
+      open: async (ten) => {
+        const m = (opt.kho[ten] ??= new Map());
+        return {
+          match: async (k) => m.get(k)?.clone(),
+          put: async (k, r) => {
+            if (opt.hetCho) throw new Error("QuotaExceeded");
+            m.set(k, r);
+          },
+          keys: async () => [...m.keys()].map((url) => ({ url, toString: () => url })),
+          delete: async (k) => m.delete(String(k)),
+        };
+      },
+    };
   vm.runInContext(src("xu_ly.js"), ctx);
   const chay = (v) => new Promise((ok) => (tra.push(ok), ctx.onmessage({ data: { mm: 0.1, ...v } })));
   return { log, chay, goc, ctx };
@@ -285,6 +322,69 @@ async function xuLy() {
   assert.strictEqual(a.log.net.length, n);
   assert.deepStrictEqual(a.log.eps, ["webgpu"]);
   assert.strictEqual(a.log.range.filter((u) => u.includes("figshare")).length, 1); // hỏi Figshare một lần
+
+  // nạp sẵn khi mở trang; trang mở lại (luồng mới, cùng bộ nhớ đệm) thì không tải lại mô hình và ảnh mẫu
+  const kho = {},
+    goc0 = a.goc;
+  a = luong({ gpu: "tot", kho });
+  assert.strictEqual((await a.chay({ nap: true })).xong.model.device, "webgpu");
+  assert((await a.chay({ mau: "m1" })).xong);
+  assert.deepStrictEqual(a.log.eps, ["webgpu"]);
+  a = luong({ gpu: "tot", kho, figshare: 202 });
+  assert.deepStrictEqual([...(await a.chay({ nap: true })).xong.co_san], ["m1"]);
+  assert((await a.chay({ mau: "m1" })).xong);
+  assert(!a.log.net.some((u) => /onnx|figshare/.test(u)));
+  assert.strictEqual((await luong({ gpu: "hong_tao" }).chay({ nap: true })).xong.model.device, "cpu");
+
+  // bộ nhớ đệm có đồ hỏng, thiếu, hoặc là mô hình cũ: tải lại, và chỉ giữ mô hình mới
+  const hong = (loai) => ({ clone: () => new Response(Buffer.from(loai)) }),
+    docLoi = { clone: () => ({ arrayBuffer: async () => Promise.reject(new Error("x")) }) };
+  for (const v of [hong([9]), docLoi]) {
+    for (const m of Object.values(kho)) for (const k of m.keys()) m.set(k, v);
+    kho["decoder-a"].set("http://x/ten-repo/cu.onnx", v);
+    a = luong({ kho });
+    const phan = [];
+    a.log.tien = (m) => phan.push(m.tien);
+    assert((await a.chay({ nap: true, cpu: true })).xong && (await a.chay({ mau: "m1" })).xong);
+    assert(a.log.net.some((u) => /onnx/.test(u)) && a.log.net.some((u) => /figshare/.test(u)));
+    assert.strictEqual([...kho["decoder-a"].keys()].join(), "http://x/ten-repo/m.onnx");
+    assert(phan.includes("Đang tải mô hình 100%"));
+  }
+  a = luong({ gpu: "tot" });
+  assert.strictEqual((await a.chay({ nap: true, cpu: true })).xong.model.device, "cpu"); // ?cpu
+
+  // lấy ảnh mẫu từ thư mục trên máy: không gọi Figshare, có nhãn, vẫn che tên, mở lại trang vẫn còn
+  const tep = (name, b) => Object.assign(new Blob([b]), { name }),
+    csv = `id,split,${KH.map((s) => s + "_x," + s + "_y").join()}\nm1,test,${KH.map((s, i) => (i === 4 ? "," : `${10 + i},20.5`)).join()}\n`,
+    dung = [tep("m1.png", goc0), tep("landmarks.csv", csv), tep("meta.csv", "x")];
+  for (const kho2 of [{}, undefined]) {
+    a = luong({ figshare: 202, kho: kho2 });
+    assert.deepStrictEqual([...(await a.chay({ nap: true })).xong.co_san], []);
+    assert.deepStrictEqual([...(await a.chay({ thu_muc: dung })).xong.co_san], ["m1"]);
+    d = (await a.chay({ mau: "m1" })).xong;
+    assert.deepStrictEqual([...d.gt[1]], [11, 20.5]);
+    assert.deepStrictEqual([...d.gt[4]], [null, null]);
+    const che = await diem(d.image);
+    assert.strictEqual(che.px[(che.h - 1) * che.w + (che.w >> 1)], 0); // dải tên bị che
+    if (kho2) {
+      a = luong({ figshare: 202, kho: kho2 });
+      assert.deepStrictEqual([...(await a.chay({ nap: true })).xong.co_san], ["m1"]);
+      d = (await a.chay({ mau: "m1" })).xong;
+      assert.deepStrictEqual([...d.gt[1], ...d.gt[4]], [11, 20.5, null, null]);
+      const che2 = await diem(d.image);
+      assert.strictEqual(che2.px[(che2.h - 1) * che2.w + (che2.w >> 1)], 0);
+      assert(Number.isFinite(d.model.mre[3]) && d.model.mre[3] > 0 && d.model.err_mm[3][4] === null);
+    }
+    assert(!a.log.net.some((u) => /figshare/.test(u)));
+  }
+  // hết chỗ lưu: vẫn chạy được đến khi đóng trang
+  a = luong({ figshare: 202, kho: {}, hetCho: true });
+  assert.deepStrictEqual([...(await a.chay({ thu_muc: dung })).xong.co_san], ["m1"]);
+  assert((await a.chay({ mau: "m1" })).xong);
+  a = luong();
+  assert.match((await a.chay({ thu_muc: [dung[0]] })).loi, /không có nhãn/);
+  assert.match((await a.chay({ thu_muc: [dung[0], tep("landmarks.csv", "a,b\n1,2")] })).loi, /không có nhãn/);
+  assert.match((await a.chay({ thu_muc: [tep("m1.png", "khac"), dung[1]] })).loi, /Không tìm thấy ảnh mẫu/);
 
   // ảnh tải lên: không che, không có nhãn, không gọi Figshare
   a = luong();
