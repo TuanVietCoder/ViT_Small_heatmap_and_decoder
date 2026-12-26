@@ -39,6 +39,7 @@ Trên T4, decoder A chậm hơn E3+ khoảng 17–18% khi dùng AMP (24,1–26,7
 - `ket_qua_log/`: file `*_metrics.json` của các lượt chạy, `report_analysis.json`, kết quả đo tốc độ trên T4 (`do_toc_do_T4.txt`) và toạ độ dự đoán (`du_doan/`)
 - `run_final.sh`: chuỗi lệnh tái lập kết quả
 - `docs/`: hình kiến trúc
+- `web_demo/`: trang web chạy thử decoder A, xem [hướng dẫn](web_demo/README.md)
 
 | Nhóm | File | Số dòng | Vai trò |
 |---|---|---|---|
@@ -73,24 +74,28 @@ Thứ tự: dữ liệu → E3 → E3+ (3 seed) → decoder A (3 seed) → ablat
 Bước cuối của `run_final.sh` chạy các script trong `phan_tich/` để tạo số liệu và hình của báo cáo.
 Mỗi lượt huấn luyện mất khoảng 2–2,6 giờ trên GPU T4 (Colab).
 
-### Trọng số đã huấn luyện (seed 1)
+### Chạy thử decoder A đã huấn luyện
 
-| File | Mô hình | MRE trên tập test | Tên gốc khi huấn luyện |
-|---|---|---|---|
-| `decoderA_seed1.pt` (113 MB) | Decoder A | 1,145 mm | `runs/pose/refA_s1/weights/best_mre.pt` |
-| `E3plus_seed1.pt` (100 MB) | E3+ | 1,204 mm | `runs/pose/vit_e3_geo100_s1/weights/best_mre.pt` |
+Trọng số `decoderA.pt` (113 MB, seed 1, MRE 1,145 mm trên tập test) nằm ở mục
+[Releases](https://github.com/TuanVietCoder/ViT_Small_heatmap_and_decoder/releases/tag/DecoderA_Release), vì quá lớn nên không để chung với mã.
 
-Tải hai file ở mục [Releases](https://github.com/TuanVietCoder/ViT_Small_heatmap_and_decoder/releases) của kho này (file quá lớn nên không để chung với mã).
-
-Đặt hai file ở thư mục gốc của kho rồi dự đoán lại trên tập test (cần chạy hai lệnh tạo dữ liệu ở mục dưới trước):
+**Xem trên trang web:** chỉ cần một lệnh, chương trình tự tải trọng số và 13 ảnh mẫu.
 
 ```bash
-mkdir -p runs/pose/refA_s1/weights runs/pose/vit_e3_geo100_s1/weights
-cp decoderA_seed1.pt runs/pose/refA_s1/weights/best_mre.pt
-cp E3plus_seed1.pt runs/pose/vit_e3_geo100_s1/weights/best_mre.pt
-python src/train_refine_a.py --predict --name refA_s1 --split test
-python src/train_vit_ms2.py --predict --name vit_e3_geo100_s1 --split test
+python3 web_demo/app.py
 ```
+
+**Dự đoán lại cả tập test:** cần tải bộ Aariz (khoảng 2,1 GB). Thư mục `runs/` không có trên git, lệnh `mkdir` dưới đây tạo ra
+để đặt trọng số đúng chỗ mà script tìm.
+
+```bash
+python src/download_aariz.py && python src/prepare_aariz.py
+mkdir -p runs/pose/refA_s1/weights
+curl -L -o runs/pose/refA_s1/weights/best_mre.pt https://github.com/TuanVietCoder/ViT_Small_heatmap_and_decoder/releases/download/DecoderA_Release/decoderA.pt
+python src/train_refine_a.py --predict --name refA_s1 --split test
+```
+
+Trọng số E3+ không đăng kèm. Toạ độ dự đoán của E3+ có trong `ket_qua_log/du_doan/`.
 
 ### Kiểm tra số liệu mà không cần huấn luyện lại
 

@@ -7,3 +7,8 @@ results/
 *.pth
 *.enc
 .ipynb_checkpoints/
+
+# Web demo: ảnh có tên bệnh nhân và trọng số, không đưa lên git
+web_demo/anh_mau/
+web_demo/trong_so/
+.DS_Store

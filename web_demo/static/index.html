@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo 29 điểm mốc trên phim sọ nghiêng</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>
+        Phát hiện 29 điểm mốc trên phim sọ nghiêng
+        <small>Đồ án Thị giác máy tính và nhận dạng mẫu, Nhóm 4</small>
+      </h1>
+      <span
+        id="status"
+        class="dot-status"
+        role="img"
+        tabindex="0"
+        aria-label="Đang nạp mô hình"
+        data-tip="Đang nạp mô hình"
+      ></span>
+    </header>
+
+    <form id="form" class="controls">
+      <div class="field" id="samplebox">
+        <span id="samplelabel">Ảnh mẫu Aariz</span>
+        <button
+          id="samplebtn"
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          aria-labelledby="samplelabel samplebtn"
+        ></button>
+        <div id="samples" class="list" hidden>
+          <p id="samplenote" class="note"></p>
+          <ul id="samplelist" role="listbox" aria-labelledby="samplelabel"></ul>
+        </div>
+      </div>
+      <label class="field"
+        >hoặc tải ảnh lên <input id="file" type="file" accept="image/png,image/jpeg,image/bmp"
+      /></label>
+      <label class="field"
+        >Kích thước điểm ảnh (mm)
+        <input id="mm" inputmode="decimal" value="0,1" size="6" aria-describedby="mmnote"
+      /></label>
+      <details class="help">
+        <summary aria-label="Lấy số này ở đâu?" title="Lấy số này ở đâu?">?</summary>
+        <div class="pop">
+          <p id="mmnote">
+            Kích thước điểm ảnh là số mm thật ứng với một điểm ảnh. Ảnh mẫu được điền sẵn, ảnh tải lên thì cần
+            tự nhập.
+          </p>
+          <ul>
+            <li>
+              <b>Ảnh mẫu:</b> có sẵn trong bộ Aariz (file cephalogram_machine_mappings.csv), mỗi máy chụp một
+              giá trị: ART Plus và Smart3D 0,1; Hyperion X5 0,089; Rotograph EVO 0,135; hai máy ProMax 0,139;
+              Veraviewepocs 2D 0,144.
+            </li>
+            <li>
+              <b>Ảnh tải lên, cách 1:</b> xem mục Pixel Spacing hoặc Imager Pixel Spacing trong file DICOM gốc
+              hay phần mềm của máy chụp.
+            </li>
+            <li>
+              <b>Ảnh tải lên, cách 2:</b> đo thước có trên phim, lấy số mm chia cho số điểm ảnh. Ví dụ đoạn 10
+              mm dài 100 điểm ảnh thì nhập 0,1. Nên dùng cách này nếu ảnh đã bị đổi kích thước.
+            </li>
+          </ul>
+          <p>
+            Mô hình dùng số này để đổi bán kính tinh chỉnh từ mm sang điểm ảnh, nên nhập sai thì vùng tinh
+            chỉnh và các số đo mm đều lệch. Trong Aariz, số này không khớp với kích thước sọ ở một số máy
+            chụp, vì vậy không nên so sai số mm giữa các máy.
+          </p>
+        </div>
+      </details>
+      <button id="run" type="submit">Xác định điểm mốc</button>
+    </form>
+    <p id="msg" class="msg" role="alert" hidden></p>
+
+    <nav id="steps" class="steps" aria-label="Các bước của pipeline"></nav>
+
+    <main>
+      <section class="viewer" aria-label="Ảnh phim">
+        <div id="zoombar" class="zoombar" hidden>
+          <button id="zoomout" type="button" aria-label="Thu nhỏ hình" title="Thu nhỏ">−</button>
+          <output id="zoomval" aria-label="Mức phóng">1×</output>
+          <button id="zoomin" type="button" aria-label="Phóng to hình" title="Phóng to">+</button>
+          <button id="zoomsel" type="button">Phóng tới điểm A</button>
+          <button id="zoomreset" type="button">Xem cả ảnh</button>
+          <span class="note">Bấm đúp để phóng, kéo để di chuyển.</span>
+        </div>
+        <div id="stage" class="stage"><p class="empty">Chọn một ảnh mẫu hoặc tải ảnh lên để bắt đầu.</p></div>
+        <div id="legend" class="legend"></div>
+      </section>
+      <aside>
+        <div id="tabs" class="tabs"></div>
+        <div id="pane-explain" class="pane">
+          <section id="explain"></section>
+          <section id="angles" hidden></section>
+        </div>
+        <div id="pane-detail" class="pane" hidden><section id="detail" hidden></section></div>
+        <div id="pane-table" class="pane" hidden>
+          <section id="tablebox" hidden>
+            <h2 id="tabletitle"></h2>
+            <p id="tablenote" class="note"></p>
+            <table id="table"></table>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      Tên bệnh nhân trên ảnh mẫu được che khi hiển thị. Kết quả chỉ để minh hoạ cho đồ án, không dùng để chẩn
+      đoán. Ảnh được xử lý trên máy này, không lưu lại.
+    </footer>
+    <div id="tip" class="tip" role="tooltip" hidden></div>
+    <script src="/app.js"></script>
+  </body>
+</html>
